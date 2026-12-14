@@ -772,6 +772,47 @@ sforce:
 
 DEBUG level: URL, status code, timing. TRACE level: body content. Authorization header masked as `Bearer ***`.
 
+## Upgrade Notes
+
+### Upgrading to 0.0.12
+
+0.0.12 narrows the transitive dependencies of `sforce-api-core` and clears 18 advisories that reached consumers (`spring-boot` / `spring-core` / `spring-expression` / `logback` / `commons-lang3` / `log4j-api`, among others).
+
+**Check one thing first**: if your project used dependencies that this SDK pulled in transitively, without declaring them, compilation will fail after upgrading.
+
+```bash
+# 1) Are you relying on removed transitive dependencies?
+mvn dependency:tree -Dincludes=com.google.guava:*,org.apache.httpcomponents:*,commons-logging:*
+
+# 2) Does your source import them?
+grep -rn "import com.google.guava\|import org.apache.http\|import org.apache.commons.logging" src/
+```
+
+If both hit and your pom does not declare them, add them explicitly:
+
+| Removed transitive dependency | Was | Recommendation |
+|---|---|---|
+| `com.google.guava:guava` | 33.3.1-jre | declare the version you need |
+| `org.apache.httpcomponents:httpclient` | 4.5.14 (4.x is EOL) | migrate to httpclient5 or okhttp |
+| `commons-logging:commons-logging` | 1.2 | switch to `slf4j-api` |
+| `ch.qos.logback:logback-classic` | 1.5.12 (now test scope) | see below |
+
+**Three other behaviour changes** (none affect already compiled call sites):
+
+| Change | Impact | Action |
+|---|---|---|
+| `logback-classic` is `test` scope in core | consumers no longer get a logging backend; SLF4J may print "No providers were found" | add any SLF4J backend yourself |
+| `starter` publishes `spring-boot 3.5.16` | projects pinned to 3.4.x will resolve 3.5.16 | override the Spring Boot version in your own `dependencyManagement` |
+| `commons-codec` 1.11 → 1.17.1, `commons-lang3` 3.17.0 → 3.22.0 | same packages and public API | nothing to do |
+
+**Not affected**: projects that only call `SforceApi` and its sub-APIs. The public API of 0.0.12 is class-by-class identical to 0.0.11 (verified with a full `javap` diff), so it is binary compatible and needs no code changes.
+
+**About Boot 3.5.16**: the version declared by the starter is only a transitive dependency and follows Maven's `dependencyManagement` precedence — if the consumer imports `spring-boot-dependencies`, its own version wins.
+
+### Upgrading to 0.0.11
+
+0.0.11 fixed the visibility of the `sobject()` / `query()` / `composite()` / `file()` / `customCode()` sub-APIs. They used to be package-private, so code outside the SDK package could not call any of their methods (javac reported "defined in an inaccessible class or interface"). On 0.0.10 or earlier only `bulk()` was usable; upgrade to 0.0.11+ to unlock the rest.
+
 ## Release
 
 Automated via GitHub Actions:
