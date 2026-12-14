@@ -3,8 +3,6 @@ package io.github.phper666.sforce.api.sdk;
 import io.github.phper666.sforce.api.sdk.config.SdkConfig;
 import io.github.phper666.sforce.api.sdk.config.Session;
 
-import com.google.common.collect.Lists;
-import com.google.common.reflect.TypeToken;
 import io.github.phper666.sforce.api.sdk.config.SdkTypes.HttpMethod;
 import io.github.phper666.sforce.api.sdk.config.SdkTypes.TimeoutSettings;
 import io.github.phper666.sforce.api.sdk.auth.BaseAuthenticator;
@@ -78,7 +76,7 @@ public class SobjectApi extends BaseApi {
     public Map<String, Object> getSObjectAsMap(String objectType, String id) {
         try {
             String body = executeGetBody(uriBase(objectType) + "/" + id, HttpMethod.GET.name(), EMPTY_BODY, EMPTY_HEADERS, DEFAULT_TIME_OUT);
-            return (Map<String, Object>) jsonSerializer.fromJson(body, new TypeToken<Map<String, Object>>() {}.getType());
+            return (Map<String, Object>) jsonSerializer.fromJson(body, Map.class);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -101,7 +99,7 @@ public class SobjectApi extends BaseApi {
     public <T> List<T> batchGetSObjects(String objectType, List<String> ids, List<String> fields, Class<T> tClass) {
         var result = new ArrayList<T>();
         var type = new CustomParameterizedType(List.class, new Type[]{tClass});
-        for (var partition : Lists.partition(ids, MAX_BATCH_GET_SIZE)) {
+        for (var partition : partition(ids, MAX_BATCH_GET_SIZE)) {
             var request = new HashMap<String, Object>();
             request.put("ids", partition);
             request.put("fields", fields);
@@ -183,7 +181,7 @@ public class SobjectApi extends BaseApi {
         compositeObjects.forEach(co -> co.setObjectType(objectType));
         String url = buildCompositeObjectUri() + "/" + objectType + "/" + externalIdField + "?_HttpMethod=PATCH";
         CustomParameterizedType type = new CustomParameterizedType(List.class, new Type[]{CreateOrUpdateObjectResponse.class});
-        Lists.partition(compositeObjects, MAX_BATCH_UPSERT_SIZE).forEach(partition -> {
+        partition(compositeObjects, MAX_BATCH_UPSERT_SIZE).forEach(partition -> {
             Map<String, Object> request = new HashMap<>();
             request.put("allOrNone", false);
             request.put("records", partition);
@@ -208,7 +206,7 @@ public class SobjectApi extends BaseApi {
     public List<CreateObjectResponse> batchCreateSObjects(List<? extends CompositeBodyObject> compositeBodyObjects, Map<String, String> headers) {
         List<CreateObjectResponse> responses = new ArrayList<>();
         CustomParameterizedType type = new CustomParameterizedType(List.class, new Type[]{CreateObjectResponse.class});
-        Lists.partition(compositeBodyObjects, MAX_BATCH_UPSERT_SIZE).forEach(partition -> {
+        partition(compositeBodyObjects, MAX_BATCH_UPSERT_SIZE).forEach(partition -> {
             List<Object> bodies = partition.stream().map(CompositeBodyObject::getBody).toList();
             Map<String, Object> request = new HashMap<>();
             request.put("allOrNone", false);
@@ -234,7 +232,7 @@ public class SobjectApi extends BaseApi {
     public List<UpdateObjectResponse> batchUpdateCObjects(List<? extends CompositeBodyObject> compositeBodyObjects, Map<String, String> headers) {
         var responses = new ArrayList<UpdateObjectResponse>();
         var type = new CustomParameterizedType(List.class, new Type[]{UpdateObjectResponse.class});
-        Lists.partition(compositeBodyObjects, MAX_BATCH_UPSERT_SIZE).forEach(partition -> {
+        partition(compositeBodyObjects, MAX_BATCH_UPSERT_SIZE).forEach(partition -> {
             var bodies = partition.stream().map(CompositeBodyObject::getBody).toList();
             var request = new HashMap<String, Object>();
             request.put("allOrNone", false);
@@ -272,7 +270,7 @@ public class SobjectApi extends BaseApi {
             r.setReferenceId(entry.getKey());
             allRequests.add(r);
         }
-        Lists.partition(allRequests, COMPOSITE_REQUEST_LIMIT).forEach(batch -> {
+        partition(allRequests, COMPOSITE_REQUEST_LIMIT).forEach(batch -> {
             CompositeRequestBody body = new CompositeRequestBody();
             body.setCompositeRequest(batch);
             RequestBody rb = RequestBody.create(JSON_MEDIA, jsonSerializer.toJson(body));
@@ -312,7 +310,7 @@ public class SobjectApi extends BaseApi {
         String url = buildCompositeObjectUri() + "?ids=" + String.join(COMMA, ids) + "&allOrNone=" + allOrNone;
         try {
             String body = executeGetBody(url, HttpMethod.DELETE.name(), EMPTY_BODY, EMPTY_HEADERS, DEFAULT_TIME_OUT);
-            Type type = new TypeToken<List<DeleteObjectResponse>>() {}.getType();
+            Type type = new CustomParameterizedType(List.class, new Type[]{DeleteObjectResponse.class});
             return (List<DeleteObjectResponse>) jsonSerializer.fromJson(body, type);
         } catch (IOException e) {
             throw requestFailed("batchDeleteObjects", e);
@@ -372,7 +370,7 @@ public class SobjectApi extends BaseApi {
     @SuppressWarnings("unchecked")
     public List<ObjectDescribeResponse> describeObjects(List<String> objectNames) {
         List<ObjectDescribeResponse> results = new ArrayList<>();
-        Lists.partition(objectNames, COMPOSITE_REQUEST_LIMIT).forEach(batch -> {
+        partition(objectNames, COMPOSITE_REQUEST_LIMIT).forEach(batch -> {
             CompositeRequestBody compositeBody = new CompositeRequestBody();
             compositeBody.setAllOrNone(false);
             List<CompositeRequest> requests = new ArrayList<>();
@@ -512,4 +510,20 @@ public class SobjectApi extends BaseApi {
         return getSObjectDescribe(resolveType(objectType));
     }
 
+
+    /**
+     * Split a list into consecutive sublists of at most {@code size} elements.
+     *
+     * @param source list to split
+     * @param size   maximum size of each batch
+     * @param <T>    element type
+     * @return consecutive batches, empty for an empty source
+     */
+    private static <T> List<List<T>> partition(List<T> source, int size) {
+        List<List<T>> batches = new ArrayList<>();
+        for (int i = 0; i < source.size(); i += size) {
+            batches.add(source.subList(i, Math.min(i + size, source.size())));
+        }
+        return batches;
+    }
 }

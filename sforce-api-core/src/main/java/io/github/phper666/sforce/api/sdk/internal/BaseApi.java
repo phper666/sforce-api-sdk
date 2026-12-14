@@ -25,6 +25,9 @@ public abstract class BaseApi {
 
     protected static final MediaType JSON_MEDIA = MediaType.parse("application/json");
     protected static final MediaType TEXT_CSV_MEDIA = MediaType.parse("text/csv");
+    protected static final String JSON_MIME = "application/json";
+    protected static final String ACCEPT_HEADER = "Accept";
+    protected static final String CONTENT_TYPE_HEADER = "Content-Type";
     protected static final RequestBody EMPTY_BODY = null;
     protected static final TimeoutSettings DEFAULT_TIME_OUT = new TimeoutSettings();
     protected static final Map<String, String> EMPTY_HEADERS = null;

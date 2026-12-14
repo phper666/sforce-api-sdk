@@ -25,8 +25,6 @@ import okhttp3.Response;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.apache.http.HttpHeaders;
-import org.apache.http.entity.ContentType;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -85,8 +83,8 @@ public class BulkApi extends BaseApi {
     String uploadBulkApiJobRecordFile(String url, File file, TimeoutSettings timeOutConfig) {
         RequestBody rb = RequestBody.create(TEXT_CSV_MEDIA, file);
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.CONTENT_TYPE, TEXT_CSV_MEDIA.type());
-        headers.put(HttpHeaders.ACCEPT, ContentType.APPLICATION_JSON.getMimeType());
+        headers.put(CONTENT_TYPE_HEADER, TEXT_CSV_MEDIA.type());
+        headers.put(ACCEPT_HEADER, JSON_MIME);
         return executeGetBody(url, HttpMethod.PUT.name(), rb, headers, timeOutConfig);
     }
 
@@ -95,8 +93,8 @@ public class BulkApi extends BaseApi {
         body.put("state", JobState.UPLOAD_COMPLETE);
         RequestBody rb = RequestBody.create(JSON_MEDIA, jsonSerializer.toJson(body));
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.CONTENT_TYPE, ContentType.APPLICATION_JSON.getMimeType());
-        headers.put(HttpHeaders.ACCEPT, ContentType.APPLICATION_JSON.getMimeType());
+        headers.put(CONTENT_TYPE_HEADER, JSON_MIME);
+        headers.put(ACCEPT_HEADER, JSON_MIME);
         return executeGetBody(url, HttpMethod.PATCH.name(), rb, headers, timeOutConfig);
     }
 
@@ -104,7 +102,7 @@ public class BulkApi extends BaseApi {
     public BulkApiJobDetailResponse getBulkApiJob(String bulkApiJobId, TimeoutSettings timeOutConfig) {
         String url = bulkApiUriBase() + "/" + bulkApiJobId + "/";
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.ACCEPT, ContentType.APPLICATION_JSON.getMimeType());
+        headers.put(ACCEPT_HEADER, JSON_MIME);
         try {
             String body = executeGetBody(url, HttpMethod.GET.name(), EMPTY_BODY, headers, timeOutConfig);
             return (BulkApiJobDetailResponse) jsonSerializer.fromJson(body, BulkApiJobDetailResponse.class);
@@ -116,7 +114,7 @@ public class BulkApi extends BaseApi {
     public void downloadBulkApiJobResult(String bulkApiJobId, JobResultType resultType, File dstFile, TimeoutSettings timeOutConfig) {
         String url = bulkApiUriBase() + "/" + bulkApiJobId + resultType.url();
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.ACCEPT, TEXT_CSV_MEDIA.type());
+        headers.put(ACCEPT_HEADER, TEXT_CSV_MEDIA.type());
         try {
             String body = executeGetBody(url, HttpMethod.GET.name(), EMPTY_BODY, headers, timeOutConfig);
             try (BufferedWriter writer = new BufferedWriter(new FileWriter(dstFile))) {
@@ -161,7 +159,7 @@ public class BulkApi extends BaseApi {
     public BulkApiQueryJobResponse getBulkQueryJob(String bulkQueryJobId, TimeoutSettings timeOutConfig) {
         String url = bulkQueryApiUriBase() + "/" + bulkQueryJobId;
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.ACCEPT, ContentType.APPLICATION_JSON.getMimeType());
+        headers.put(ACCEPT_HEADER, JSON_MIME);
         try {
             String body = executeGetBody(url, HttpMethod.GET.name(), EMPTY_BODY, headers, timeOutConfig);
             return (BulkApiQueryJobResponse) jsonSerializer.fromJson(body, BulkApiQueryJobResponse.class);
@@ -186,7 +184,7 @@ public class BulkApi extends BaseApi {
      */
     public void downloadBulkQueryJobResult(String bulkQueryJobId, File dstFile, Integer maxRecords, TimeoutSettings timeOutConfig) {
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.ACCEPT, TEXT_CSV_MEDIA.type());
+        headers.put(ACCEPT_HEADER, TEXT_CSV_MEDIA.type());
         String locator = null;
         boolean firstPage = true;
         try {
@@ -276,7 +274,7 @@ public class BulkApi extends BaseApi {
     private List<String> collectResultUrls(String jobId, TimeoutSettings timeOutConfig) {
         List<String> urls = new ArrayList<>();
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.ACCEPT, ContentType.APPLICATION_JSON.getMimeType());
+        headers.put(ACCEPT_HEADER, JSON_MIME);
         String nextUrl = bulkQueryApiUriBase() + "/" + jobId + "/resultPages";
         for (int round = 0; round < MAX_RESULT_PAGES_ROUNDS; round++) {
             String body;
@@ -306,7 +304,7 @@ public class BulkApi extends BaseApi {
      */
     private String downloadResultSegment(String url, TimeoutSettings timeOutConfig) {
         Map<String, String> headers = new HashMap<>();
-        headers.put(HttpHeaders.ACCEPT, TEXT_CSV_MEDIA.type());
+        headers.put(ACCEPT_HEADER, TEXT_CSV_MEDIA.type());
         RuntimeException last = null;
         for (int attempt = 0; attempt < SEGMENT_DOWNLOAD_ATTEMPTS; attempt++) {
             try {
@@ -597,7 +595,7 @@ public class BulkApi extends BaseApi {
         try {
             while (true) {
                 Map<String, String> headers = new HashMap<>();
-                headers.put(HttpHeaders.ACCEPT, TEXT_CSV_MEDIA.type());
+                headers.put(ACCEPT_HEADER, TEXT_CSV_MEDIA.type());
                 Response resp;
                 try {
                     resp = execute(
@@ -712,7 +710,7 @@ public class BulkApi extends BaseApi {
 
         private List<JsonObject> fetchNextPage() {
             Map<String, String> headers = new HashMap<>();
-            headers.put(HttpHeaders.ACCEPT, TEXT_CSV_MEDIA.type());
+            headers.put(ACCEPT_HEADER, TEXT_CSV_MEDIA.type());
             Response resp;
             try {
                 resp = execute(
