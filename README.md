@@ -778,6 +778,47 @@ sforce:
 
 DEBUG 级别输出 URL、状态码、耗时；TRACE 级别输出 body。Authorization header 自动脱敏为 `Bearer ***`。
 
+## 升级说明
+
+### 升级到 0.0.12
+
+0.0.12 收窄了 `sforce-api-core` 的传递依赖，并清除了影响下游的 18 条依赖漏洞（`spring-boot` / `spring-core` / `spring-expression` / `logback` / `commons-lang3` / `log4j-api` 等）。
+
+**需要先自查一件事**：如果你的项目没有显式声明，却直接使用了本 SDK 带进来的依赖，升级后编译会失败。
+
+```bash
+# 1) 是否用到了已被移除的传递依赖
+mvn dependency:tree -Dincludes=com.google.guava:*,org.apache.httpcomponents:*,commons-logging:*
+
+# 2) 源码里是否有对应 import
+grep -rn "import com.google.guava\|import org.apache.http\|import org.apache.commons.logging" src/
+```
+
+两条都命中、且你的 pom 里没有对应声明 → 自行补上：
+
+| 已移除的传递依赖 | 原版本 | 建议 |
+|---|---|---|
+| `com.google.guava:guava` | 33.3.1-jre | 按需要的版本自行声明 |
+| `org.apache.httpcomponents:httpclient` | 4.5.14（4.x 已 EOL） | 迁移到 httpclient5 或 okhttp |
+| `commons-logging:commons-logging` | 1.2 | 改用 `slf4j-api` |
+| `ch.qos.logback:logback-classic` | 1.5.12（改为 test 作用域） | 见下 |
+
+**另外三项行为变化**（都不影响已编译的调用代码）：
+
+| 变化 | 影响 | 处理 |
+|---|---|---|
+| `logback-classic` 在 core 中改为 `test` 作用域 | 下游不再自动获得日志后端，启动时可能出现 slf4j 的 "No providers were found" 提示 | 自行引入任意 SLF4J 后端（logback / log4j2 / JUL 适配） |
+| `starter` 传递 `spring-boot 3.5.16` | 若项目锁定在 3.4.x，会被解析到 3.5.16 | 在自身 `dependencyManagement` 中覆盖 Spring Boot 版本 |
+| `commons-codec` 1.11 → 1.17.1、`commons-lang3` 3.17.0 → 3.22.0 | 包名与公开 API 不变 | 无需处理 |
+
+**不受影响的场景**：只调用 `SforceApi` 及其子 API（`sobject()` / `query()` / `bulk()` 等）的项目。0.0.12 的公共 API 与 0.0.11 逐类一致（已用 `javap` 全量比对），二进制兼容，无需改代码。
+
+**关于 Boot 3.5.16**：`starter` 声明的 Boot 版本只是传递依赖，遵循 Maven 的 `dependencyManagement` 优先级 —— 只要下游 import 了 `spring-boot-dependencies` BOM，就会使用自己的版本。
+
+### 升级到 0.0.11
+
+0.0.11 修复了 `sobject()` / `query()` / `composite()` / `file()` / `customCode()` 五个子 API 的可见性 —— 此前它们是包级私有，包外代码无法调用其任何方法（编译报 `是在不可访问的类或接口中定义的`）。如果你在使用 0.0.10 或更早版本，且只能用到 `bulk()`，升级到 0.0.11+ 即可解锁其余子 API。
+
 ## 发布
 
 GitHub Actions 自动发布。触发方式：
